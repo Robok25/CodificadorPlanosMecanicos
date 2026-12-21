@@ -1,3 +1,4 @@
+import {labels as exchangeLabels,download as downloadCSV,readRows,importRows} from './exchange.js';
 import {createClient} from '@supabase/supabase-js';
 import './style.css';
 const url='https://grhourvigsvchdogyyke.supabase.co';
@@ -28,16 +29,16 @@ function login(){
  let submit=async signup=>{let f=new FormData($('authForm')),v={email:f.get('email'),password:f.get('password')};if(!$('authForm').reportValidity())return;let r=signup?await db.auth.signUp({...v,options:{emailRedirectTo:new URL('./',location.href).href}}):await db.auth.signInWithPassword(v);if(r.error){$('authError').textContent=err(r.error);return;}if(!r.data.session){$('authError').textContent='Revisa tu correo para confirmar la cuenta.';return;}await boot();};
  $('authForm').onsubmit=e=>{e.preventDefault();submit(false);};$('signup').onclick=()=>submit(true);
 }
-const navs=['Consulta','Registro','Proyectos','Asignaciones','Vistas','Usuarios'];
+const navs=['Consulta','Registro','Proyectos','Asignaciones','Vistas','Usuarios','Intercambio'];
 const project=()=>data.projects.find(p=>p.code===pc);
 const current=()=>data.drawings.filter(d=>d.current&&d.project_code===pc);
 const assName=id=>data.assemblies.find(a=>a.id===id)?.name||'Sin conjunto';
 const own=d=>admin()||d.owner_id===session.user.id;
 function selectOpts(items,value){return items.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+esc(l)+'</option>').join('');}
 function render(){
- $('app').innerHTML='<div class="layout"><aside><div class="brand"><div class="mark">M</div><div><strong>Control PI</strong><small>Ingeniería mecánica</small></div></div><nav>'+navs.filter(n=>n!=='Usuarios'||admin()).map(n=>'<button class="nav '+(page===n?'active':'')+'" data-page="'+n+'">'+n+'</button>').join('')+'</nav><div class="profile"><strong>'+esc(profile.name)+'</strong><small>'+(admin()?'Administrador':'Ingeniero mecánico')+'</small><button class="ghost" id="logout">Cerrar sesión</button></div></aside><main><header><div><p class="eyebrow">DEPARTAMENTO DE MECÁNICA</p><h1>'+esc(page)+'</h1></div><div id="headerAction"></div></header><p id="message" role="status" hidden></p><div id="content"></div></main></div>';
+ $('app').innerHTML='<div class="layout"><aside><div class="brand"><div class="mark">M</div><div><strong>Control PI</strong><small>Ingeniería mecánica</small></div></div><nav>'+navs.filter(n=>!['Usuarios','Intercambio'].includes(n)||admin()).map(n=>'<button class="nav '+(page===n?'active':'')+'" data-page="'+n+'">'+n+'</button>').join('')+'</nav><div class="profile"><strong>'+esc(profile.name)+'</strong><small>'+(admin()?'Administrador':profile.role==='consultant'?'Consultor':'Ingeniero mecánico')+'</small><button class="ghost" id="logout">Cerrar sesión</button></div></aside><main><header><div><p class="eyebrow">DEPARTAMENTO DE MECÁNICA</p><h1>'+esc(page)+'</h1></div><div id="headerAction"></div></header><p id="message" role="status" hidden></p><div id="content"></div></main></div>';
  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;term='';render();});$('logout').onclick=signout;
- if(page==='Consulta')dashboard();if(page==='Registro')register();if(page==='Proyectos')projects();if(page==='Asignaciones')assignments();if(page==='Vistas')views();if(page==='Usuarios')users();
+ if(page==='Consulta')dashboard();if(page==='Registro')register();if(page==='Proyectos')projects();if(page==='Asignaciones')assignments();if(page==='Vistas')views();if(page==='Usuarios')users();if(page==='Intercambio'&&admin())exchange();
 }
 function message(s){if($('message')){$('message').hidden=!s;$('message').textContent=s;}}
 function projectPicker(){return '<label>Proyecto / PC<select id="pc">'+selectOpts(data.projects.map(p=>[p.code,p.code+' · '+p.client]),pc)+'</select></label>';}
@@ -49,7 +50,7 @@ function dashboard(){
  let base=sets.reduce((n,a)=>n+Math.max(a.target||0,ds.filter(d=>d.assembly_id===a.id).length),0)+ds.filter(d=>!d.assembly_id).length;
  let progress=base?(count('B')*.5+count('C'))/base:0;
  let rows=sets.map(a=>{let x=ds.filter(d=>d.assembly_id===a.id),n=s=>x.filter(d=>d.stage===s).length,b=Math.max(a.target||0,x.length);return '<tr><td>'+esc(a.name)+'</td><td>'+bar(n('B')*.5+n('C'),b)+Math.round(100*(n('B')*.5+n('C'))/(b||1))+'%</td><td>'+n('C')+'</td><td>'+x.length+'</td><td>'+n('A')+'</td><td>'+n('B')+'</td><td>'+n('C')+'</td><td>'+esc(a.target??'—')+'</td></tr>';}).join('');
- $('content').innerHTML='<div class="panel"><div class="filters">'+projectPicker()+'<label>Conjunto<select id="assembly">'+selectOpts([['','Todos'],...sets.map(a=>[a.id,a.name])],assembly)+'</select></label></div>'+(p?'<div class="details"><h2>'+esc(p.title)+'</h2><span>'+esc(p.client)+' · '+esc(stages[p.status])+'</span><p>Inicio '+esc(p.start_date||'—')+' · Compromiso '+esc(p.due_date||'—')+' · '+esc(p.responsible)+'</p></div>':'<p>Sin proyectos disponibles.</p>')+'</div><div class="metrics">'+[['Avance',Math.round(progress*100)+'%'],['Vigentes',ds.length],['Diseño',count('A')],['Producción',count('B')],['Entregados',count('C')]].map(([k,v])=>'<div class="metric"><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><div class="panel"><h2>Avance por conjunto</h2><p class="muted">A = 0% · B = 50% · C = 100%. Base: máximo entre previstos y vigentes.</p><div class="scroll"><table><thead><tr><th>Conjunto</th><th>Avance</th><th>Entregados</th><th>Vigentes</th><th>A</th><th>B</th><th>C</th><th>Previstos</th></tr></thead><tbody>'+rows+'</tbody></table></div></div><div class="panel"><h2>Planos vigentes</h2>'+drawingTable(ds.filter(d=>!assembly||d.assembly_id===assembly))+'</div>';
+ $('content').innerHTML='<div class="panel"><div class="filters">'+projectPicker()+'<label>Conjunto<select id="assembly">'+selectOpts([['','Todos'],...sets.map(a=>[a.id,a.name])],assembly)+'</select></label></div>'+(p?'<div class="details"><h2>'+esc(p.title)+'</h2><span>'+esc(p.client)+' · '+esc(stages[p.status])+'</span><p>Inicio '+esc(p.start_date||'—')+' · Compromiso '+esc(p.due_date||'—')+' · '+esc(p.responsible)+'</p></div>':'<p>Sin proyectos disponibles.</p>')+'</div><div class="metrics">'+[['Avance',Math.round(progress*100)+'%'],['Vigentes',ds.length],['Diseño',count('A')],['Producción',count('B')],['Entregados',count('C')]].map(([k,v])=>'<div class="metric"><small>'+k+'</small><strong>'+v+'</strong></div>').join('')+'</div><div class="panel"><h2>Avance por conjunto</h2><p class="muted">A = 0% · B = 50% · C = 100%. Base: máximo entre previstos y vigentes. Tu vista incluye solo los planos autorizados.</p><div class="scroll"><table><thead><tr><th>Conjunto</th><th>Avance</th><th>Entregados</th><th>Vigentes</th><th>A</th><th>B</th><th>C</th><th>Previstos</th></tr></thead><tbody>'+rows+'</tbody></table></div></div><div class="panel"><h2>Planos vigentes</h2>'+drawingTable(ds.filter(d=>!assembly||d.assembly_id===assembly))+'</div>';
  bindPC();bindDrawings();$('assembly').onchange=e=>{assembly=e.target.value;dashboard();};
 }
 function drawingTable(ds){return '<div class="scroll"><table><thead><tr><th>Código</th><th>Descripción</th><th>Conjunto</th><th>Etapa</th><th>Asignado</th><th>Prioridad</th><th>Acciones</th></tr></thead><tbody>'+(ds.map(d=>'<tr><td class="code">'+esc(d.code)+'</td><td>'+esc(d.description)+'</td><td>'+esc(assName(d.assembly_id))+'</td><td><span class="pill '+esc(d.stage)+'">'+esc(stages[d.stage])+'</span></td><td>'+esc(d.assignee)+'</td><td>'+esc(d.priority)+'</td><td><button class="ghost" data-views="'+d.id+'">Vistas</button> '+(own(d)?'<button class="ghost" data-edit="'+d.id+'">Editar</button>':'')+(admin()?'<button class="danger" data-delete="'+d.id+'">Eliminar</button>':'')+'</td></tr>').join('')||'<tr><td colspan="7">Sin planos coincidentes.</td></tr>')+'</tbody></table></div>';}
@@ -122,7 +123,28 @@ function views(){
 }
 function users(){
  $('content').innerHTML='<div class="panel"><h2>Usuarios y accesos</h2><p class="muted">Cada persona debe registrarse antes de recibir acceso.</p>'+data.profiles.map(p=>'<p>'+esc(p.name)+' · '+esc(p.role)+' · '+(p.approved?'Aprobado':'Pendiente')+' <button class="ghost" data-user="'+p.id+'">Configurar</button></p>').join('')+'</div>';
- document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>{let p=data.profiles.find(p=>p.id===b.dataset.user);form('Acceso de usuario',field('Nombre','name',p.name,'text',true)+choice('Rol','role',[['engineer','Ingeniero mecánico'],['admin','Administrador']],p.role)+choice('Acceso','approved',[['true','Aprobado'],['false','Pendiente / suspendido']],String(p.approved)),async v=>{v.approved=v.approved==='true';await checked(db.from('profiles').update(v).eq('id',p.id));});});
+ document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>{let p=data.profiles.find(p=>p.id===b.dataset.user);form('Acceso de usuario',field('Nombre','name',p.name,'text',true)+choice('Rol','role',[['engineer','Ingeniero mecánico'],['consultant','Consultor'],['admin','Administrador']],p.role)+choice('Acceso','approved',[['true','Aprobado'],['false','Pendiente / suspendido']],String(p.approved)),async v=>{v.approved=v.approved==='true';await checked(db.from('profiles').update(v).eq('id',p.id));});});
 }
 boot();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('./sw.js',document.baseURI)).catch(()=>{}));
+function exchange(){
+ if(!admin())return;
+ $('content').innerHTML='<div class="panel"><h2>Intercambio con Sheets</h2><p class="muted">Descarga CSV para abrir en Google Sheets o Excel. Para importar, conserva los encabezados. Los planos exportados son los vigentes.</p><div class="filters"><label>Datos<select id="tableType">'+selectOpts(Object.entries(exchangeLabels), 'projects')+'</select></label><div><button id="export">Descargar CSV</button></div></div></div><div class="panel"><h2>Importar desde CSV</h2><p>Exporta la pestaña de Sheets como CSV usando los encabezados de la plantilla descargada. Los registros coincidentes se omiten salvo que autorices actualizarlos.</p><label>Archivo CSV<input id="csvFile" type="file" accept=".csv,text/csv"></label><label class="check"><input type="checkbox" id="overwrite"> Permitir actualizar coincidencias y sustituir la revisión vigente</label><p id="previewImport" role="status"></p><button id="import" disabled>Importar filas</button></div>';
+ let parsed=null;
+ const reset=()=>{parsed=null;$('csvFile').value='';$('import').disabled=true;$('previewImport').textContent='';};
+ $('tableType').onchange=reset;
+ $('export').onclick=()=>downloadCSV($('tableType').value,data);
+ $('csvFile').onchange=async e=>{
+  parsed=null;$('import').disabled=true;
+  try{let file=e.target.files[0];if(!file)return;if(file.size>5*1024*1024)throw Error('El archivo supera 5 MB.');
+   parsed=readRows($('tableType').value,await file.text());if(parsed.length>1000)throw Error('Importa hasta 1,000 filas por lote.');
+   $('previewImport').textContent=parsed.length+' filas listas para revisar. La importación no elimina filas ausentes.';$('import').disabled=!parsed.length;
+  }catch(ex){parsed=null;$('previewImport').textContent=err(ex);}
+ };
+ $('import').onclick=async()=>{
+  if(!admin()||!parsed||!confirm('¿Importar '+parsed.length+' filas a '+exchangeLabels[$('tableType').value]+'?'))return;
+  $('import').disabled=true;
+  try{let result=await importRows(db,$('tableType').value,parsed,data,$('overwrite').checked);await load();message('Importadas: '+result.done+' · Omitidas: '+result.skipped+' · Errores: '+result.errors.length+(result.errors.length?' · '+result.errors.slice(0,3).join(' / '):''));}
+  catch(ex){$('previewImport').textContent=err(ex);$('import').disabled=false;}
+ };
+}
