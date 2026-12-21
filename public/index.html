@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12364a"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="stylesheet" href="/style.css"><title>Codificador · Mecánica</title><script src="/app.js" defer></script><script src="https://accounts.google.com/gsi/client" async defer></script></head>
+<body>
+<section id="login" class="login"><div class="login-card"><div class="brand-mark">M</div><p class="eyebrow">INGENIERÍA · PI MÉXICO</p><h1>Codificador de planos</h1><p>Accede con tu cuenta de Google para consultar y registrar planos mecánicos.</p><div id="googleButton"></div><p id="loginMessage" role="status"></p></div></section>
+<div id="shell" hidden>
+<aside><div class="brand"><div class="brand-mark">M</div><div><strong>Codificador</strong><small>Ingeniería mecánica</small></div></div><nav id="nav"></nav><div class="profile"><strong id="userName"></strong><small id="userRole"></small><button id="logout" class="secondary">Cerrar sesión</button></div></aside>
+<main><header><div><p class="eyebrow">DEPARTAMENTO DE MECÁNICA</p><h1 id="pageTitle">Panel principal</h1></div><button id="newRecord">+ Nuevo plano</button></header>
+<div id="notice" role="status" hidden></div>
+<section id="dashboard"><div class="metrics" id="metrics"></div><div class="panel"><h2>Buscar planos</h2><div class="filters"><label>Buscar por<select id="mode"><option value="pc">Número de PC</option><option value="client">Cliente</option><option value="owner">Ingeniero</option><option value="code">Código</option></select></label><label>Referencia<input id="query" placeholder="Escribe para buscar" list="suggestions" autocomplete="off"><datalist id="suggestions"></datalist></label></div><div id="orderInfo"></div></div>
+<div class="panel"><div class="section-head"><h2>Registro de planos</h2><span id="count" class="badge"></span></div><div class="table-wrap"><table><thead><tr><th>Item</th><th>PC</th><th>Pieza / ensamble</th><th>Plano</th><th>Descripción</th><th>Rev.</th><th>Fecha revisión</th><th>Proceso</th><th>Fecha estatus</th><th>Asignado a</th><th>Prioridad</th><th>Acciones</th></tr></thead><tbody id="records"></tbody></table></div></div></section>
+<section id="management" hidden></section></main></div>
+<dialog id="modal"><form id="editor"><div class="section-head"><h2 id="modalTitle"></h2><button type="button" id="close" class="secondary">Cerrar</button></div><div id="fields" class="form-grid"></div><div class="actions"><button type="submit">Guardar</button></div></form></dialog>
+</body></html>
