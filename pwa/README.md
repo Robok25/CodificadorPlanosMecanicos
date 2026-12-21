@@ -1,0 +1,56 @@
+# Control de Mecánica PI · PWA
+
+Aplicación instalable con React-free JavaScript, Vite y Supabase. El libro original se conserva. La importación inicial es una copia independiente y no sincroniza cambios posteriores.
+
+## Funciones
+
+- Consulta por PC y conjunto, avance por etapa, metas y planos vigentes.
+- Captura de piezas y planos con código automático PC-TIPO-CLAVE-ETAPA-REVISIÓN.
+- Historial de versiones, asignación y prioridad.
+- Proyectos, conjuntos y metas, carga por responsable y biblioteca de vistas.
+- Administrador gestiona proyectos, accesos, asignaciones y eliminaciones.
+- Ingeniero captura y edita los planos que tiene asignados. Los permisos se aplican en Supabase mediante RLS y funciones SQL.
+- La PWA guarda la interfaz estática para instalación. Las operaciones de datos requieren conexión.
+
+## Desarrollo
+```sh
+cd pwa
+npm ci
+npm run dev
+```
+Para compilar, ejecuta `npm run build`. Los archivos finales quedan en `dist`.
+
+## Supabase
+
+El proyecto se configuró con `schema.sql`, `library.sql` y `priority.sql` en ese orden. Estos archivos sirven para reproducir la estructura en un proyecto vacío. No vuelvas a ejecutarlos en un proyecto ya configurado.
+
+La URL y la clave publicable están en `src.js`. Nunca incluyas una clave secreta o service_role en el navegador.
+
+## Primer administrador
+
+1. Abre la aplicación y crea una cuenta por correo o con Google si ya configuraste ese proveedor.
+2. Confirma el correo si Supabase lo solicita.
+3. Solicita al propietario del proyecto que apruebe esa identidad desde el SQL Editor, usando su UUID real de Authentication → Users:
+
+```sql
+update public.profiles set role='admin', approved=true
+where id='UUID_DEL_ADMINISTRADOR';
+```
+
+A partir de ahí, el administrador aprueba a los demás en Usuarios. Los registros importados conservan el nombre del responsable original. El administrador debe asociarlos a cuentas aprobadas para habilitar su edición.
+
+## Acceso Google
+
+En Supabase abre Authentication → Providers → Google. Para habilitarlo, configura el cliente OAuth de Google siguiendo la guía oficial de Supabase. La URL de retorno de Google es `https://grhourvigsvchdogyyke.supabase.co/auth/v1/callback`. Guarda el secreto del cliente únicamente en Supabase.
+
+En Authentication → URL Configuration configura Site URL con la dirección final de la PWA y agrega esa dirección a Redirect URLs. Para desarrollo agrega también la URL local.
+
+## GitHub Pages
+
+El flujo `.github/workflows/codificador-pages.yml` compila y publica `pwa/dist`. En Settings → Pages selecciona GitHub Actions como origen. Ejecuta el workflow manualmente desde Actions si aún no está habilitado. Usa la URL HTTPS publicada en la configuración de Supabase.
+
+## Seguridad y operación
+
+No se publican datos privados en GitHub. Las tablas contienen RLS. Las funciones save_drawing y delete_drawing usan permisos elevados internamente y verifican identidad, aprobación y rol. Las alertas del asesor sobre funciones SECURITY DEFINER son esperables para estas dos funciones.
+
+El plan gratuito tiene cuotas y puede pausar proyectos inactivos. Conserva exportaciones periódicas de la base y del Sheets original. Verifica las políticas de tu empresa antes de alojar información de planos en servicios externos.
