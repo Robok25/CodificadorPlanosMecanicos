@@ -1,12 +1,13 @@
 // Intercambio manual de CSV. La autorización de escritura se valida también en Supabase.
 const columns={
- projects:['code','client','title','description','start_date','due_date','responsible','status'],
+ projects:['code','client','title','description','start_date','due_date','status'],
+ team_members:['id','name','profile_id'],
  assemblies:['id','project_code','name','target'],
- drawings:['code','project_code','assembly_id','doc_type','part_key','description','stage','revision','revision_date','status_date','owner_id','priority'],
+ drawings:['code','project_code','assembly_id','doc_type','part_key','description','stage','revision','revision_date','status_date','owner_id','assignee','priority'],
  drawing_views:['id','drawing_code','sheet','content','scale','revision','view_date','drawn_by','reviewed_by'],
  view_library:['id','source','sheet','content','scale','revision','view_date','drawn_by','reviewed_by']
 };
-export const labels={projects:'Proyectos',assemblies:'Conjuntos',drawings:'Planos vigentes',drawing_views:'Vistas de planos',view_library:'Biblioteca de vistas'};
+export const labels={projects:'Proyectos',team_members:'Personas',assemblies:'Conjuntos',drawings:'Planos vigentes',drawing_views:'Vistas de planos',view_library:'Biblioteca de vistas'};
 const quote=x=>{let s=String(x??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
 export function csv(table,data){
  let rows=data[table].filter(r=>table!=='drawings'||r.current);
@@ -19,7 +20,7 @@ export function parseCSV(text){
  if(quoted)throw Error('CSV con comillas sin cerrar.');row.push(cell);if(row.some(Boolean))rows.push(row);return rows;
 }
 export function readRows(table,text){
- let [head,...rows]=parseCSV(text);if(!head||columns[table].some(k=>!head.includes(k)))throw Error('Los encabezados no coinciden con la plantilla de '+labels[table]+'.');
+ let [head,...rows]=parseCSV(text);if(!head||columns[table].some(k=>!(table==='drawings'&&k==='assignee')&&!head.includes(k)))throw Error('Los encabezados no coinciden con la plantilla de '+labels[table]+'.');
  return rows.map(r=>Object.fromEntries(columns[table].map(k=>{let s=r[head.indexOf(k)]??'';return [k,/^'[=+@\-\t\r]/.test(s)?s.slice(1):s];})));
 }
 export function download(table,data){
@@ -38,10 +39,12 @@ export async function importRows(db,table,rows,data,overwrite){
     let base=data.drawings.find(d=>d.current&&d.project_code===r.project_code&&d.doc_type===r.doc_type&&d.part_key===r.part_key);
     if(base&&!existing&&!overwrite){skipped++;continue;}
     if(existing&&!overwrite){skipped++;continue;}
-    let payload=Object.fromEntries(['project_code','assembly_id','doc_type','part_key','description','stage','revision','revision_date','status_date','owner_id','priority'].map(k=>[k,r[k]||null]));
+    let payload=Object.fromEntries(['project_code','assembly_id','doc_type','part_key','description','stage','revision','revision_date','status_date','owner_id','assignee','priority'].map(k=>[k,r[k]||null]));
     if(!payload.owner_id)delete payload.owner_id;
+    if(r.assignee)payload.assignee=r.assignee;
     await check(db.rpc('save_drawing',{p:payload,p_id:existing?.id||null}));
    }else{
+    if(table==='team_members')r.profile_id||=null;
     if(table==='assemblies')r.target=r.target===''?null:Number(r.target);
     for(let k of ['start_date','due_date','view_date'])if(k in r&&!r[k])r[k]=null;
     if(table==='drawing_views'){
