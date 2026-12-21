@@ -7,7 +7,7 @@ const columns={
  drawing_views:['id','drawing_code','sheet','content','scale','revision','view_date','drawn_by','reviewed_by'],
  view_library:['id','source','sheet','content','scale','revision','view_date','drawn_by','reviewed_by']
 };
-export const labels={projects:'Proyectos',team_members:'Personas',assemblies:'Conjuntos',drawings:'Planos vigentes',drawing_views:'Vistas de planos',view_library:'Biblioteca de vistas'};
+export const labels={projects:'Proyectos',team_members:'Personas',assemblies:'Equipos/Ensambles',drawings:'Planos vigentes',drawing_views:'Vistas de planos',view_library:'Biblioteca de vistas'};
 const quote=x=>{let s=String(x??'');if(/^[=+@\-\t\r]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
 export function csv(table,data){
  let rows=data[table].filter(r=>table!=='drawings'||r.current);
