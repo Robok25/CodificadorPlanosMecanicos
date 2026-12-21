@@ -66,3 +66,11 @@ El intercambio es manual. La sincronización automática con Google requiere una
 ## Catálogo de personas
 
 Aplica team_catalog.sql después de access.sql en instalaciones nuevas. Las personas se seleccionan por plano. Los proyectos no tienen responsables. Vincular una cuenta aprobada habilita el acceso a los planos de esa persona que aún no tienen cuenta vinculada.
+
+## Orden y usuarios
+
+Las tablas se ordenan inicialmente por nombre de proyecto y código. Los botones de los encabezados permiten alternar entre orden ascendente, descendente y predeterminado. La preferencia se guarda por cuenta en este navegador.
+
+Equipos/Ensambles agrupa los elementos por proyecto. Vistas permanece deshabilitada temporalmente y sus datos se conservan. La migración user_directory.sql restringe el acceso a esas tablas y habilita el directorio de correos para administradores.
+
+El nombre visible se edita en Usuarios. El correo se consulta desde Supabase Auth en modo de solo lectura. La identidad de acceso y las asignaciones se vinculan mediante el identificador de la cuenta.
