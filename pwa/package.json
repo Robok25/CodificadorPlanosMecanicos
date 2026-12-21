@@ -7,9 +7,9 @@
     "dev": "vite --host 0.0.0.0"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.49.8"
+    "@supabase/supabase-js": "2.121.0"
   },
   "devDependencies": {
-    "vite": "6.4.1"
+    "vite": "6.4.6"
   }
 }
