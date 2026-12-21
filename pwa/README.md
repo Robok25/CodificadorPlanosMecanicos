@@ -54,3 +54,11 @@ El flujo `.github/workflows/codificador-pages.yml` compila y publica `pwa/dist`.
 No se publican datos privados en GitHub. Las tablas contienen RLS. Las funciones save_drawing y delete_drawing usan permisos elevados internamente y verifican identidad, aprobación y rol. Las alertas del asesor sobre funciones SECURITY DEFINER son esperables para estas dos funciones.
 
 El plan gratuito tiene cuotas y puede pausar proyectos inactivos. Conserva exportaciones periódicas de la base y del Sheets original. Verifica las políticas de tu empresa antes de alojar información de planos en servicios externos.
+
+## Acceso e intercambio
+
+Administradores consultan todos los planos y acceden a Intercambio. Ingenieros y consultores consultan y editan los planos asignados a su cuenta. Los proyectos y conjuntos sirven como catálogo común. Las vistas vinculadas siguen el permiso del plano. Los nombres antiguos sin cuenta asociada requieren asignación administrativa.
+
+Intercambio permite exportar e importar CSV por tipo de datos. En Sheets abre el CSV y, para regresar datos, descarga la pestaña como CSV conservando sus encabezados. La importación omite coincidencias por defecto y no elimina filas ausentes. La opción de sobrescritura permite actualizar coincidencias y sustituir revisiones vigentes. Importa primero proyectos, después conjuntos, planos y vistas. Las vistas requieren el código del plano existente. Se admiten hasta 1,000 filas por lote.
+
+El intercambio es manual. La sincronización automática con Google requiere una integración autorizada adicional. La migración access.sql se aplica después de priority.sql en instalaciones nuevas.
