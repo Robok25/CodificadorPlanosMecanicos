@@ -1,0 +1,15 @@
+{
+  "name": "codificador-pwa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node icons.js && vite build && node build-sw.js",
+    "dev": "vite --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.49.8"
+  },
+  "devDependencies": {
+    "vite": "6.4.1"
+  }
+}
