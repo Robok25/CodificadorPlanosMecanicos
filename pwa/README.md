@@ -7,7 +7,7 @@ Aplicación instalable con React-free JavaScript, Vite y Supabase. El libro orig
 - Consulta por PC y conjunto, avance por etapa, metas y planos vigentes.
 - Captura de piezas y planos con código automático PC-TIPO-CLAVE-ETAPA-REVISIÓN.
 - Historial de versiones, asignación y prioridad.
-- Proyectos, conjuntos y metas, carga por responsable y biblioteca de vistas.
+- Proyectos, conjuntos y metas, asignación por plano y biblioteca de vistas.
 - Administrador gestiona proyectos, accesos, asignaciones y eliminaciones.
 - Ingeniero captura y edita los planos que tiene asignados. Los permisos se aplican en Supabase mediante RLS y funciones SQL.
 - La PWA guarda la interfaz estática para instalación. Las operaciones de datos requieren conexión.
@@ -37,7 +37,7 @@ update public.profiles set role='admin', approved=true
 where id='UUID_DEL_ADMINISTRADOR';
 ```
 
-A partir de ahí, el administrador aprueba a los demás en Usuarios. Los registros importados conservan el nombre del responsable original. El administrador debe asociarlos a cuentas aprobadas para habilitar su edición.
+A partir de ahí, el administrador aprueba a los demás en Usuarios. Los nombres se administran en Catálogos → Personas, independientemente de los proyectos. Vincula cada persona con una cuenta aprobada para habilitar la edición de sus planos.
 
 ## Acceso Google
 
@@ -62,3 +62,7 @@ Administradores consultan todos los planos y acceden a Intercambio. Ingenieros y
 Intercambio permite exportar e importar CSV por tipo de datos. En Sheets abre el CSV y, para regresar datos, descarga la pestaña como CSV conservando sus encabezados. La importación omite coincidencias por defecto y no elimina filas ausentes. La opción de sobrescritura permite actualizar coincidencias y sustituir revisiones vigentes. Importa primero proyectos, después conjuntos, planos y vistas. Las vistas requieren el código del plano existente. Se admiten hasta 1,000 filas por lote.
 
 El intercambio es manual. La sincronización automática con Google requiere una integración autorizada adicional. La migración access.sql se aplica después de priority.sql en instalaciones nuevas.
+
+## Catálogo de personas
+
+Aplica team_catalog.sql después de access.sql en instalaciones nuevas. Las personas se seleccionan por plano. Los proyectos no tienen responsables. Vincular una cuenta aprobada habilita el acceso a los planos de esa persona que aún no tienen cuenta vinculada.
