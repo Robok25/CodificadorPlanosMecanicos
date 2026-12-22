@@ -29,3 +29,7 @@ aside nav{min-height:0;overflow-y:auto;align-content:start;flex:1;gap:5px}
  .nav-children{margin:0 0 0 4px;padding-left:4px}
  .nav{white-space:nowrap;padding:8px 10px;font-size:13px}
 }
+details summary{cursor:pointer;color:#086d76;font-weight:650}
+.code-list{margin:10px 0 0;padding-left:20px;min-width:220px}
+.code-list li{margin:7px 0;overflow-wrap:anywhere}
+.code-list small{color:#496778}
