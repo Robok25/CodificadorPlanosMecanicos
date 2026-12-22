@@ -31,17 +31,26 @@ function login(){
  let submit=async signup=>{let f=new FormData($('authForm')),v={email:f.get('email'),password:f.get('password')};if(!$('authForm').reportValidity())return;let r=signup?await db.auth.signUp({...v,options:{emailRedirectTo:new URL('./',location.href).href}}):await db.auth.signInWithPassword(v);if(r.error){$('authError').textContent=err(r.error);return;}if(!r.data.session){$('authError').textContent='Revisa tu correo para confirmar la cuenta.';return;}await boot();};
  $('authForm').onsubmit=e=>{e.preventDefault();submit(false);};$('signup').onclick=()=>submit(true);
 }
-const navs=['Consulta','Registro','Proyectos','Asignaciones','Equipos/Ensambles','Usuarios','Catálogos','Intercambio'];
+const navs=['Consulta','Registro','Proyectos','Asignaciones','Usuarios','Intercambio'];
 const rowOrder=(projectCode='',code='')=>' data-sort-project="'+esc(data.projects.find(p=>p.code===projectCode)?.title||projectCode)+'" data-sort-code="'+esc(code)+'"';
 const project=()=>data.projects.find(p=>p.code===pc);
 const current=()=>data.drawings.filter(d=>d.current&&d.project_code===pc);
 const assName=id=>data.assemblies.find(a=>a.id===id)?.name||'Sin equipo/ensamble';
 const own=d=>admin()||d.owner_id===session.user.id;
 function selectOpts(items,value){return items.map(([v,l])=>'<option value="'+esc(v)+'" '+(String(v)===String(value)?'selected':'')+'>'+esc(l)+'</option>').join('');}
+function navigation(){
+ return navs.filter(n=>!['Usuarios','Intercambio'].includes(n)||admin()).map(n=>{
+  let projects=n==='Proyectos',expanded=projects&&['Proyectos','Equipos/Ensambles'].includes(page);
+  return '<div class="nav-group"><button class="nav '+(page===n?'active':'')+'" data-page="'+n+'" '+(projects?'aria-expanded="'+expanded+'"':'')+'>'+n+'</button>'+
+   (expanded?'<div class="nav-children"><button class="nav subnav '+(page==='Equipos/Ensambles'?'active':'')+'" data-page="Equipos/Ensambles">Equipos/Ensambles</button></div>':'')+'</div>';
+ }).join('');
+}
 function render(){
- $('app').innerHTML='<div class="layout"><aside><div class="brand"><div class="mark">M</div><div><strong>Control PI</strong><small>Ingeniería mecánica</small></div></div><nav>'+navs.filter(n=>!['Usuarios','Catálogos','Intercambio'].includes(n)||admin()).map(n=>'<button class="nav '+(page===n?'active':'')+'" data-page="'+n+'">'+n+'</button>').join('')+'</nav><div class="profile"><strong>'+esc(profile.name)+'</strong><small>'+(admin()?'Administrador':profile.role==='consultant'?'Consultor':'Ingeniero mecánico')+'</small><button class="ghost" id="logout">Cerrar sesión</button></div></aside><main><header><div><p class="eyebrow">DEPARTAMENTO DE MECÁNICA</p><h1>'+esc(page)+'</h1></div><div id="headerAction"></div></header><p id="message" role="status" hidden></p><div id="content"></div></main></div>';
- document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;term='';if(page==='Equipos/Ensambles')setPc='';render();});$('logout').onclick=signout;
- if(page==='Consulta')dashboard();if(page==='Registro')register();if(page==='Proyectos')projects();if(page==='Asignaciones')assignments();if(page==='Equipos/Ensambles')assemblyManager();if(page==='Usuarios')users();if(page==='Catálogos'&&admin())catalogs();if(page==='Intercambio'&&admin())exchange();
+ $('app').innerHTML='<div class="layout"><aside><div class="brand"><div class="mark">M</div><div><strong>Control PI</strong><small>Ingeniería mecánica</small></div></div><nav>'+navigation()+'</nav><div class="profile"><strong title="'+esc(profile.name)+'">'+esc(profile.name)+'</strong><small>'+(admin()?'Administrador':profile.role==='consultant'?'Consultor':'Ingeniero mecánico')+'</small><button class="ghost" id="logout">Cerrar sesión</button></div></aside><main><header><div><p class="eyebrow">DEPARTAMENTO DE MECÁNICA</p><h1>'+esc(page==='Equipos/Ensambles'?'Proyectos / Equipos/Ensambles':page)+'</h1></div><div id="headerAction"></div></header><p id="message" role="status" hidden></p><div id="content"></div></main></div>';
+ let nav=document.querySelector('aside nav'),active=nav.querySelector('.active');
+ if(active&&matchMedia('(max-width:950px)').matches){let n=nav.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.right>n.right)nav.scrollLeft+=a.right-n.right+8;else if(a.left<n.left)nav.scrollLeft-=n.left-a.left+8;}
+ document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;term='';if(page==='Equipos/Ensambles')setPc='';render();window.scrollTo(0,0);});$('logout').onclick=signout;
+ if(page==='Consulta')dashboard();if(page==='Registro')register();if(page==='Proyectos')projects();if(page==='Asignaciones')assignments();if(page==='Equipos/Ensambles')assemblyManager();if(page==='Usuarios')users();if(page==='Intercambio'&&admin())exchange();
 }
 function message(s){if($('message')){$('message').hidden=!s;$('message').textContent=s;}}
 function projectPicker(){return '<label>Proyecto / PC<select id="pc">'+selectOpts(sortedProjects(data.projects).map(p=>[p.code,p.code+' · '+p.client]),pc)+'</select></label>';}
@@ -88,7 +97,7 @@ function projects(){
  $('content').innerHTML='<div class="panel scroll"><table><thead><tr><th>PC</th><th>Cliente</th><th>Proyecto</th><th>Etapa</th><th>Acciones</th></tr></thead><tbody>'+sortedProjects(data.projects).map(p=>'<tr'+rowOrder(p.code,p.code)+'><td class="code">'+esc(p.code)+'</td><td>'+esc(p.client)+'</td><td>'+esc(p.title)+'</td><td><span class="pill '+p.status+'">'+esc(stages[p.status])+'</span></td><td>'+(admin()?'<button class="ghost" data-project="'+esc(p.code)+'">Editar</button> <button class="ghost" data-assembly="'+esc(p.code)+'">Equipos/Ensambles</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
  if($('newProject'))$('newProject').onclick=()=>projectForm();
  document.querySelectorAll('[data-project]').forEach(b=>b.onclick=()=>projectForm(data.projects.find(p=>p.code===b.dataset.project)));
- document.querySelectorAll('[data-assembly]').forEach(b=>b.onclick=()=>{setPc=b.dataset.assembly;page='Equipos/Ensambles';render();});
+ document.querySelectorAll('[data-assembly]').forEach(b=>b.onclick=()=>{setPc=b.dataset.assembly;page='Equipos/Ensambles';render();window.scrollTo(0,0);});
 }
 function projectForm(p={}){
  form('Proyecto',field('PC','code',p.code,'text',true)+field('Cliente','client',p.client,'text',true)+field('Proyecto','title',p.title,'text',true)+field('Descripción','description',p.description)+field('Inicio','start_date',p.start_date,'date')+field('Compromiso','due_date',p.due_date,'date')+choice('Etapa','status',Object.entries(stages),p.status||'A'),async v=>{if(p.code&&v.code!==p.code)throw Error('El PC no se puede cambiar.');v.start_date||=null;v.due_date||=null;await checked(p.code?db.from('projects').update(v).eq('code',p.code):db.from('projects').insert(v));});
@@ -109,11 +118,10 @@ function assignments(){
  let ds=current(),names=[...new Set(ds.map(d=>d.assignee||'Sin asignar'))];
  $('content').innerHTML='<div class="panel filters">'+projectPicker()+'</div><div class="panel"><h2>Asignación de planos</h2><div class="scroll"><table><thead><tr><th>Asignado a</th><th>Total</th><th>Diseño</th><th>Producción</th><th>Entrega</th></tr></thead><tbody>'+names.map(n=>{let r=ds.filter(d=>(d.assignee||'Sin asignar')===n);return '<tr'+rowOrder(pc,n)+'><td>'+esc(n)+'</td><td>'+r.length+'</td>'+Object.keys(stages).map(s=>'<td>'+r.filter(d=>d.stage===s).length+'</td>').join('')+'</tr>';}).join('')+'</tbody></table></div></div>';bindPC();
 }
-function catalogs(){
+function teamCatalog(){
  if(!admin())return;
- $('headerAction').innerHTML='<button id="addMember">+ Persona</button>';
- $('content').innerHTML='<div class="panel"><h2>Personas para asignar planos</h2><p class="muted">Esta lista es independiente de los proyectos. Vincula una cuenta aprobada para habilitar la edición de los planos asignados.</p><div class="scroll"><table><thead><tr><th>Nombre</th><th>Cuenta vinculada</th><th></th></tr></thead><tbody>'+data.team_members.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+esc(data.profiles.find(p=>p.id===m.profile_id)?.name||'Sin vincular')+'</td><td><button class="ghost" data-member="'+m.id+'">Editar</button></td></tr>').join('')+'</tbody></table></div></div><div class="panel"><h2>Opciones del registro</h2><p>'+Object.entries(stages).map(([k,v])=>esc(k+' · '+v)).join(' &nbsp; / &nbsp; ')+'</p><p>PM · Plano mecánico / EM · Ensamble / PD · Distribución / LM · Lista de partes</p></div>';
- const edit=(m={})=>form('Persona del catálogo',field('Nombre','name',m.name,'text',true)+choice('Cuenta aprobada','profile_id',[['','Sin vincular'],...data.profiles.filter(p=>p.approved).map(p=>[p.id,p.name])],m.profile_id||''),async v=>{
+ $('content').insertAdjacentHTML('beforeend','<div class="panel"><div class="section-head"><h2>Personas para asignar planos</h2><button id="addMember">+ Persona</button></div><p class="muted">Vincula una cuenta aprobada para habilitar la edición de sus planos.</p><div class="scroll"><table><thead><tr><th>Nombre</th><th>Cuenta vinculada</th><th>Acciones</th></tr></thead><tbody>'+data.team_members.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+esc(data.profiles.find(p=>p.id===m.profile_id)?.name||'Sin vincular')+'</td><td><button class="ghost" data-member="'+m.id+'">Editar</button></td></tr>').join('')+'</tbody></table></div></div>');
+ const edit=(m={})=>form('Persona para asignación',field('Nombre','name',m.name,'text',true)+choice('Cuenta aprobada','profile_id',[['','Sin vincular'],...data.profiles.filter(p=>p.approved).sort((a,b)=>compare(a.name,b.name)).map(p=>[p.id,p.name])],m.profile_id||''),async v=>{
   v.name=v.name.trim();v.profile_id||=null;
   await checked(m.id?db.from('team_members').update(v).eq('id',m.id):db.from('team_members').insert(v));
  });
@@ -130,6 +138,7 @@ function users(){
    v.approved=v.approved==='true';await checked(db.from('profiles').update(v).eq('id',p.id));
   });
  });
+ teamCatalog();
 }
 installSorting(()=>({user:session?.user.id||'local',page}));
 boot();
