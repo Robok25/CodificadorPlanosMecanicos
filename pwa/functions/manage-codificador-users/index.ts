@@ -49,7 +49,11 @@ Deno.serve(async (req: Request) => {
       const id = String(body.id ?? '').toLowerCase();
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))
         return reply(400, { error: 'Usuario inválido' });
-      if (id === identity.user.id) return reply(400, { error: 'No puedes eliminar tu propia cuenta' });
+      if (id === identity.user.id) {
+        const { count, error: countError } = await client.from('profiles')
+          .select('id', { count: 'exact', head: true }).eq('role', 'admin').eq('approved', true).neq('id', id);
+        if (countError || !count) return reply(400, { error: 'Debe existir otro administrador aprobado' });
+      }
       const { error } = await client.auth.admin.deleteUser(id);
       if (error) return reply(400, { error: 'No se pudo eliminar la cuenta. Comprueba que quede otro administrador.' });
       return reply(200, { ok: true });
