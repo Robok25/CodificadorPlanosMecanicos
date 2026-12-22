@@ -40,8 +40,9 @@ export async function importRows(db,table,rows,data,overwrite){
     if(base&&!existing&&!overwrite){skipped++;continue;}
     if(existing&&!overwrite){skipped++;continue;}
     let payload=Object.fromEntries(['project_code','assembly_id','doc_type','part_key','description','stage','revision','revision_date','status_date','owner_id','assignee','priority'].map(k=>[k,r[k]||null]));
+    if(!existing){delete payload.owner_id;delete payload.assignee;}
     if(!payload.owner_id)delete payload.owner_id;
-    if(r.assignee)payload.assignee=r.assignee;
+    if(existing&&r.assignee)payload.assignee=r.assignee;
     await check(db.rpc('save_drawing',{p:payload,p_id:existing?.id||null}));
    }else{
     if(table==='team_members')r.profile_id||=null;
