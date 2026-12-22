@@ -86,3 +86,9 @@ Aplica admin_management.sql después de user_directory.sql en instalaciones nuev
 Asignaciones muestra códigos vigentes y anteriores asociados al nombre. Los totales corresponden a los vigentes y se pueden filtrar por proyecto.
 
 La migración assignment_creator.sql asigna los planos nuevos a la cuenta que los crea. Solo los administradores pueden cambiar la asignación al editar. Las importaciones de planos nuevos se asignan a la cuenta que importa. Los registros existentes se conservan.
+
+## Notificaciones y acceso con Google
+
+La campana de administradores muestra solicitudes de acceso, planos nuevos y cambios de asignación. Se actualiza al abrir la aplicación y cada 30 segundos mientras está visible. Cada administrador administra sus propias notificaciones. Aplica admin_notifications.sql después de las migraciones anteriores en instalaciones nuevas.
+
+Para habilitar Google, configura un cliente OAuth de tipo aplicación web en Google Cloud. El URI de redirección autorizado es https://grhourvigsvchdogyyke.supabase.co/auth/v1/callback . En Supabase, Authentication > Providers > Google, habilita el proveedor e introduce el ID y secreto del cliente. En URL Configuration configura Site URL y Redirect URLs con https://robok25.github.io/CodificadorPlanosMecanicos/ . Mantén el secreto exclusivamente en Supabase. Si la pantalla de consentimiento está en pruebas, agrega los usuarios de prueba autorizados.
