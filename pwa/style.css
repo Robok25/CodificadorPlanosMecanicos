@@ -42,4 +42,4 @@ details summary{cursor:pointer;color:#086d76;font-weight:650}
 @media(max-width:700px){
  .actions-cell{position:sticky;right:0;background:#f5f9fa;box-shadow:-4px 0 7px #19394c12}
 }
-.scroll .actions-cell{position:sticky;right:0;background:#f5f9fa;box-shadow:-4px 0 7px #19394c12;z-index:1}
+.scroll .actions-cell{position:sticky;left:0;right:auto;background:#f5f9fa;box-shadow:-4px 0 7px #19394c12;z-index:1}
