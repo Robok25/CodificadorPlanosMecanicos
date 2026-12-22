@@ -48,7 +48,7 @@ function navigation(){
  }).join('');
 }
 function render(){
- $('app').innerHTML='<div class="layout"><aside><div class="brand"><div class="mark">M</div><div><strong>Control PI</strong><small>Ingeniería mecánica</small></div></div><nav>'+navigation()+'</nav><div class="profile"><strong title="'+esc(profile.name)+'">'+esc(profile.name)+'</strong><small class="app-version">Versión 2.1.1</small><small>'+(admin()?'Administrador':profile.role==='consultant'?'Consultor':'Ingeniero mecánico')+'</small><button class="ghost" id="logout">Cerrar sesión</button></div></aside><main><header><div><p class="eyebrow">DEPARTAMENTO DE MECÁNICA · v2.1.1</p><h1>'+esc(page==='Equipos/Ensambles'?'Proyectos / Equipos/Ensambles':page)+'</h1></div><div id="headerAction"></div></header><p id="message" role="status" hidden></p><div id="content"></div></main></div>';
+ $('app').innerHTML='<div class="layout"><aside><div class="brand"><div class="mark">M</div><div><strong>Control PI</strong><small>Ingeniería mecánica</small></div></div><nav>'+navigation()+'</nav><div class="profile"><strong title="'+esc(profile.name)+'">'+esc(profile.name)+'</strong><small class="app-version">Versión 2.1.2</small><small>'+(admin()?'Administrador':profile.role==='consultant'?'Consultor':'Ingeniero mecánico')+'</small><button class="ghost" id="logout">Cerrar sesión</button></div></aside><main><header><div><p class="eyebrow">DEPARTAMENTO DE MECÁNICA · v2.1.2</p><h1>'+esc(page==='Equipos/Ensambles'?'Proyectos / Equipos/Ensambles':page)+'</h1></div><div id="headerAction"></div></header><p id="message" role="status" hidden></p><div id="content"></div></main></div>';
  let nav=document.querySelector('aside nav'),active=nav.querySelector('.active');
  if(active&&matchMedia('(max-width:950px)').matches){let n=nav.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.right>n.right)nav.scrollLeft+=a.right-n.right+8;else if(a.left<n.left)nav.scrollLeft-=n.left-a.left+8;}
  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;term='';if(page==='Equipos/Ensambles')setPc='';render();window.scrollTo(0,0);});$('logout').onclick=signout;
@@ -94,7 +94,11 @@ function drawingForm(d=null){
  choice('Tipo','doc_type',[['PM','Plano mecánico'],['EM','Ensamble'],['PD','Distribución'],['LM','Lista de partes']],v.doc_type)+field('Clave','part_key',v.part_key,'text',true)+field('Descripción','description',v.description,'text',true)+choice('Etapa','stage',Object.entries(stages).map(([k,v])=>[k,k+' · '+v]),v.stage)+field('Revisión','revision',v.revision,'text',true)+field('Fecha de revisión','revision_date',v.revision_date,'date')+field('Fecha de estatus','status_date',v.status_date,'date');
  if(admin())html+=choice('Asignado a','assignee',[['','Sin asignar'],...data.team_members.map(m=>[m.name,m.name]),...(v.assignee&&!data.team_members.some(m=>m.name===v.assignee)?[[v.assignee,v.assignee]]:[])],v.assignee||'')+choice('Prioridad','priority',['Normal','Alta','Urgente'].map(x=>[x,x]),v.priority||'Normal');
  html+='<div class="preview" id="preview"></div>';
- form(d?'Editar plano':'Nuevo plano',html,async v=>{await checked(db.rpc('save_drawing',{p:v,p_id:d?.id||null}));});
+ form(d?'Editar plano':'Nuevo plano',html,async v=>{
+  // Conservar asignaciones históricas de personas retiradas de la lista.
+  if(d&&v.assignee===d.assignee&&!data.team_members.some(m=>m.name===v.assignee))delete v.assignee;
+  await checked(db.rpc('save_drawing',{p:v,p_id:d?.id||null}));
+ });
  let f=$('form'),preview=()=>{let v=Object.fromEntries(new FormData(f));$('preview').textContent='Código: '+[v.project_code,v.doc_type,v.part_key,v.stage,v.revision].filter(Boolean).join('-');};
  f.oninput=preview;f.onchange=e=>{if(e.target.name==='project_code'){let p=e.target.value;f.elements.assembly_id.innerHTML=selectOpts([['','Sin equipo/ensamble'],...data.assemblies.filter(a=>a.project_code===p).sort((a,b)=>compare(a.name,b.name)).map(a=>[a.id,a.name])],'');}preview();};preview();
 }
@@ -170,10 +174,16 @@ function assignments(){
 }
 function teamCatalog(){
  if(!admin())return;
- $('content').insertAdjacentHTML('beforeend','<div class="panel"><div class="section-head"><h2>Personas para asignar planos</h2><button id="addMember">+ Persona</button></div><p class="muted">Vincula una cuenta aprobada para habilitar la edición de sus planos.</p><div class="scroll"><table><thead><tr><th>Nombre</th><th>Cuenta vinculada</th><th>Acciones</th></tr></thead><tbody>'+data.team_members.map(m=>'<tr><td>'+esc(m.name)+'</td><td>'+esc(data.profiles.find(p=>p.id===m.profile_id)?.name||'Sin vincular')+'</td><td><button class="ghost" data-member="'+m.id+'">Editar</button></td></tr>').join('')+'</tbody></table></div></div>');
+ $('content').insertAdjacentHTML('beforeend','<div class="panel"><div class="section-head"><h2>Personas para asignar planos</h2><button id="addMember">+ Persona</button></div><p class="muted">Esta lista es independiente de las cuentas de acceso.</p><div class="scroll"><table><thead><tr><th>Acciones</th><th>Nombre</th><th>Cuenta vinculada</th></tr></thead><tbody>'+
+ data.team_members.map(m=>'<tr data-sort-code="'+esc(m.name)+'"><td class="actions-cell"><button type="button" class="ghost" data-member="'+esc(m.id)+'">Editar</button> <button type="button" class="danger" data-remove-member="'+esc(m.id)+'">Eliminar</button></td><td>'+esc(m.name)+'</td><td>'+esc(data.profiles.find(p=>p.id===m.profile_id)?.name||'Sin vincular')+'</td></tr>').join('')+'</tbody></table></div></div>');
  const edit=(m={})=>form('Persona para asignación',field('Nombre','name',m.name,'text',true)+choice('Cuenta aprobada','profile_id',[['','Sin vincular'],...data.profiles.filter(p=>p.approved).sort((a,b)=>compare(a.name,b.name)).map(p=>[p.id,p.name])],m.profile_id||''),async v=>{
   v.name=v.name.trim();v.profile_id||=null;
   await checked(m.id?db.from('team_members').update(v).eq('id',m.id):db.from('team_members').insert(v));
+ });
+ document.querySelectorAll('[data-remove-member]').forEach(b=>b.onclick=async()=>{
+  let member=data.team_members.find(m=>m.id===b.dataset.removeMember);
+  if(await confirmDeletion('Se retirará a '+(member?.name||'esta persona')+' de la lista de asignación. Sus planos y su cuenta se conservarán.'))
+   await runAction(()=>checked(db.from('team_members').delete().eq('id',b.dataset.removeMember).select('id').single()),'Persona retirada de la lista.');
  });
  $('addMember').onclick=()=>edit();
  document.querySelectorAll('[data-member]').forEach(b=>b.onclick=()=>edit(data.team_members.find(m=>m.id===b.dataset.member)));
@@ -181,18 +191,22 @@ function teamCatalog(){
 function users(){
  const roleName={admin:'Administrador',engineer:'Ingeniero mecánico',consultant:'Consultor'};
  const email=id=>directory.find(d=>d.id===id)?.email||'Sin correo';
+ const otherAdmin=data.profiles.some(p=>p.id!==session.user.id&&p.role==='admin'&&p.approved);
  $('headerAction').innerHTML='<button id="newUser">+ Usuario</button>';
  $('content').innerHTML='<div class="panel"><h2>Usuarios y accesos</h2><p class="muted">El correo identifica la cuenta. Puedes editar el nombre, rol y acceso.</p><div class="scroll"><table><thead><tr><th>Acciones</th><th>Nombre</th><th>Correo</th><th>Rol</th><th>Acceso</th></tr></thead><tbody>'+
  data.profiles.map(p=>'<tr data-sort-code="'+esc(p.name)+'"><td class="actions-cell"><button type="button" class="ghost" data-user="'+esc(p.id)+'">Editar</button> '+
- (p.id!==session.user.id?'<button type="button" class="danger" data-remove-user="'+esc(p.id)+'">Eliminar</button>':'')+
- '</td><td>'+esc(p.name)+'</td><td>'+esc(email(p.id))+'</td><td>'+esc(roleName[p.role]||p.role)+'</td><td>'+(p.approved?'Aprobado':'Pendiente / suspendido')+'</td></tr>').join('')+'</tbody></table></div></div>';
+ '<button type="button" class="danger" data-remove-user="'+esc(p.id)+'" '+(p.id===session.user.id&&!otherAdmin?'disabled title="Debe existir otro administrador aprobado"':'')+'>Eliminar</button>'+
+ '</td><td>'+esc(p.name)+'</td><td>'+esc(email(p.id))+'</td><td>'+esc(roleName[p.role]||p.role)+'</td><td>'+(p.approved?'Aprobado':'Pendiente / suspendido')+'</td></tr>').join('')+'</tbody></table></div>'+(!otherAdmin?'<p class="muted">Para eliminar tu cuenta debe existir otro administrador aprobado.</p>':'')+'</div>';
  $('newUser').onclick=()=>form('Nuevo usuario',field('Nombre visible','name','','text',true)+field('Correo de acceso','email','','email',true)+'<label>Contraseña inicial<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><p class="muted">La cuenta se confirma al crearla. Comparte la contraseña por un medio seguro.</p>'+choice('Rol','role',Object.entries(roleName),'engineer')+choice('Acceso','approved',[['true','Aprobado'],['false','Pendiente / suspendido']],'true'),async v=>{
   v.approved=v.approved==='true';await manageUser({action:'create',...v});
  });
  document.querySelectorAll('[data-remove-user]').forEach(b=>b.onclick=async()=>{
   let user=data.profiles.find(p=>p.id===b.dataset.removeUser);
-  if(await confirmDeletion('Se eliminará definitivamente la cuenta de '+(user?.name||'')+'. Los planos conservarán el nombre y quedarán sin cuenta vinculada.'))
-   runAction(()=>manageUser({action:'delete',id:b.dataset.removeUser}),'Usuario eliminado.');
+  let self=user?.id===session.user.id;
+  if(!await confirmDeletion('Se eliminará definitivamente la cuenta de '+(user?.name||'')+'. Los planos conservarán el nombre y quedarán sin cuenta vinculada.'+(self?' Se cerrará tu sesión.':'')))return;
+  if(self){
+   try{await manageUser({action:'delete',id:user.id});await db.auth.signOut({scope:'local'});location.reload();}catch(e){message(err(e));}
+  }else await runAction(()=>manageUser({action:'delete',id:b.dataset.removeUser}),'Usuario eliminado.');
  });
  document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>{
   let p=data.profiles.find(p=>p.id===b.dataset.user);
