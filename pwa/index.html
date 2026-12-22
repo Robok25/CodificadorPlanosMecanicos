@@ -1,3 +1,7 @@
 <!doctype html>
 <html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#13384b"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><title>PI · Control de Mecánica</title></head>
-<body><div id="app"><p class="loading">Cargando control de mecánica…</p></div><dialog id="dialog"><form id="form"><div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="ghost" id="close">Cerrar</button></div><div id="fields" class="fields"></div><p id="formError" role="alert"></p><button type="submit">Guardar</button></form></dialog><script type="module" src="./src.js"></script></body></html>
+<body><div id="app"><p class="loading">Cargando control de mecánica…</p></div><dialog id="dialog"><form id="form"><div class="dialog-head"><h2 id="dialogTitle"></h2><button type="button" class="ghost" id="close">Cerrar</button></div><div id="fields" class="fields"></div><p id="formError" role="alert"></p><button type="submit">Guardar</button></form></dialog><dialog id="deleteDialog" aria-labelledby="deleteTitle" aria-describedby="deleteDescription">
+ <h2 id="deleteTitle">Confirmar eliminación</h2>
+ <p id="deleteDescription"></p>
+ <div class="confirm-actions"><button type="button" class="ghost" id="cancelDelete" autofocus>Cancelar</button><button type="button" class="delete-confirm" id="confirmDelete">Sí, eliminar</button></div>
+</dialog><script type="module" src="./src.js"></script></body></html>
