@@ -70,7 +70,11 @@ function dashboard(){
 function drawingTable(ds){return '<div class="scroll"><table><thead><tr><th>Código</th><th>Descripción</th><th>Equipo/ensamble</th><th>Etapa</th><th>Asignado</th><th>Prioridad</th><th>Acciones</th></tr></thead><tbody>'+(ds.map(d=>'<tr'+rowOrder(d.project_code,d.code)+'><td class="code">'+esc(d.code)+'</td><td>'+esc(d.description)+'</td><td>'+esc(assName(d.assembly_id))+'</td><td><span class="pill '+esc(d.stage)+'">'+esc(stages[d.stage])+'</span></td><td>'+esc(d.assignee)+'</td><td>'+esc(d.priority)+'</td><td>'+(own(d)?'<button class="ghost" data-edit="'+d.id+'">Editar</button>':'')+(admin()?'<button class="danger" data-delete="'+d.id+'">Eliminar</button>':'')+'</td></tr>').join('')||'<tr><td colspan="7">Sin planos coincidentes.</td></tr>')+'</tbody></table></div>';}
 function bindDrawings(){
  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>drawingForm(data.drawings.find(d=>d.id===b.dataset.edit)));
- document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(!confirm('¿Eliminar este plano y sus vistas?'))return;try{await checked(db.rpc('delete_drawing',{p_id:b.dataset.delete}));await load();message('Plano eliminado.');}catch(e){message(err(e));}});
+ document.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{
+  let drawing=data.drawings.find(d=>d.id===b.dataset.delete);
+  if(!await confirmDeletion('Se eliminará el plano '+(drawing?.code||'')+' y sus vistas. Esta acción no se puede deshacer.'))return;
+  await runAction(()=>checked(db.rpc('delete_drawing',{p_id:b.dataset.delete})),'Plano eliminado.');
+ });
 }
 function register(){
  $('headerAction').innerHTML='<button id="add">+ Nuevo plano</button>';
@@ -94,6 +98,21 @@ function drawingForm(d=null){
  let f=$('form'),preview=()=>{let v=Object.fromEntries(new FormData(f));$('preview').textContent='Código: '+[v.project_code,v.doc_type,v.part_key,v.stage,v.revision].filter(Boolean).join('-');};
  f.oninput=preview;f.onchange=e=>{if(e.target.name==='project_code'){let p=e.target.value;f.elements.assembly_id.innerHTML=selectOpts([['','Sin equipo/ensamble'],...data.assemblies.filter(a=>a.project_code===p).sort((a,b)=>compare(a.name,b.name)).map(a=>[a.id,a.name])],'');}preview();};preview();
 }
+// Toda eliminación requiere confirmar en una ventana independiente.
+function confirmDeletion(description){
+ const dialog=$('deleteDialog');
+ if(dialog.open)return Promise.resolve(false);
+ $('deleteDescription').textContent=description;
+ dialog.returnValue='cancel';
+ return new Promise(resolve=>{
+  const closed=()=>{dialog.removeEventListener('close',closed);resolve(dialog.returnValue==='delete');};
+  dialog.addEventListener('close',closed);
+  $('cancelDelete').onclick=()=>dialog.close('cancel');
+  $('confirmDelete').onclick=()=>dialog.close('delete');
+  dialog.showModal();
+  $('cancelDelete').focus();
+ });
+}
 async function runAction(action,success){
  try{await action();await load();message(success);}catch(e){message(err(e));}
 }
@@ -106,9 +125,9 @@ function projects(){
  if(admin())$('headerAction').innerHTML='<button id="newProject">+ Proyecto</button>';
  $('content').innerHTML='<div class="panel scroll"><table><thead><tr><th>PC</th><th>Cliente</th><th>Proyecto</th><th>Etapa</th><th>Acciones</th></tr></thead><tbody>'+sortedProjects(data.projects).map(p=>'<tr'+rowOrder(p.code,p.code)+'><td class="code">'+esc(p.code)+'</td><td>'+esc(p.client)+'</td><td>'+esc(p.title)+'</td><td><span class="pill '+p.status+'">'+esc(stages[p.status])+'</span></td><td>'+(admin()?'<button class="ghost" data-project="'+esc(p.code)+'">Editar</button> <button class="ghost" data-assembly="'+esc(p.code)+'>Equipos/Ensambles</button> <button class="danger" data-remove-project="'+esc(p.code)+'">Eliminar</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
  if($('newProject'))$('newProject').onclick=()=>projectForm();
- document.querySelectorAll('[data-remove-project]').forEach(b=>b.onclick=()=>{
+ document.querySelectorAll('[data-remove-project]').forEach(b=>b.onclick=async()=>{
   let code=b.dataset.removeProject;
-  if(confirm('¿Eliminar el proyecto '+code+' y todos sus equipos y planos? Esta acción no se puede deshacer.'))
+  if(await confirmDeletion('Se eliminará el proyecto '+code+' con todos sus equipos y planos. Esta acción no se puede deshacer.'))
    runAction(()=>checked(db.rpc('remove_project',{p_code:code})),'Proyecto eliminado.');
  });
  document.querySelectorAll('[data-project]').forEach(b=>b.onclick=()=>projectForm(data.projects.find(p=>p.code===b.dataset.project)));
@@ -120,11 +139,12 @@ function projectForm(p={}){
 function assemblyManager(){
  $('headerAction').innerHTML=admin()?'<button id="newAssembly" '+(data.projects.length?'':'disabled')+'>+ Equipo/ensamble</button>':'';
  let sets=data.assemblies.filter(a=>!setPc||a.project_code===setPc);
- $('content').innerHTML='<div class="panel filters"><label>Proyecto<select id="setProject">'+selectOpts([['','Todos'],...sortedProjects(data.projects).map(p=>[p.code,p.title+' · '+p.code])],setPc)+'</select></label></div><div class="panel scroll"><table><thead><tr><th>Proyecto</th><th>Equipo/ensamble</th><th>Planos previstos</th><th>Acciones</th></tr></thead><tbody>'+sets.map(a=>'<tr'+rowOrder(a.project_code,a.name)+'><td>'+esc(a.project_code)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.target??'—')+'</td><td>'+(admin()?'<button class="ghost" data-editset="'+a.id+'>Editar</button> <button class="danger" data-remove-set="'+a.id+'">Eliminar</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
+ $('content').innerHTML='<div class="panel filters"><label>Proyecto<select id="setProject">'+selectOpts([['','Todos'],...sortedProjects(data.projects).map(p=>[p.code,p.title+' · '+p.code])],setPc)+'</select></label></div><div class="panel scroll"><table><thead><tr><th>Proyecto</th><th>Equipo/ensamble</th><th>Planos previstos</th><th>Acciones</th></tr></thead><tbody>'+sets.map(a=>'<tr'+rowOrder(a.project_code,a.name)+'><td>'+esc(a.project_code)+'</td><td>'+esc(a.name)+'</td><td>'+esc(a.target??'—')+'</td><td class="actions-cell">'+(admin()?'<button class="ghost" data-editset="'+a.id+'>Editar</button> <button class="danger" data-remove-set="'+a.id+'">Eliminar</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
  $('setProject').onchange=e=>{setPc=e.target.value;render();};
  if($('newAssembly'))$('newAssembly').onclick=()=>assemblyForm();
- document.querySelectorAll('[data-remove-set]').forEach(b=>b.onclick=()=>{
-  if(confirm('¿Eliminar este equipo/ensamble? Sus planos se conservarán sin equipo.'))
+ document.querySelectorAll('[data-remove-set]').forEach(b=>b.onclick=async()=>{
+  let set=data.assemblies.find(a=>a.id===b.dataset.removeSet);
+  if(await confirmDeletion('Se eliminará el equipo/ensamble '+(set?.name||'')+'. Sus planos se conservarán sin equipo.'))
    runAction(()=>checked(db.rpc('remove_assembly',{p_id:b.dataset.removeSet})),'Equipo/ensamble eliminado.');
  });
  document.querySelectorAll('[data-editset]').forEach(b=>b.onclick=()=>assemblyForm(data.assemblies.find(a=>a.id===b.dataset.editset)));
@@ -158,12 +178,13 @@ function users(){
  const roleName={admin:'Administrador',engineer:'Ingeniero mecánico',consultant:'Consultor'};
  const email=id=>directory.find(d=>d.id===id)?.email||'Sin correo';
  $('headerAction').innerHTML='<button id="newUser">+ Usuario</button>';
- $('content').innerHTML='<div class="panel"><h2>Usuarios y accesos</h2><p class="muted">El correo identifica la cuenta. Puedes editar el nombre, rol y acceso.</p><div class="scroll"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Acceso</th><th>Acciones</th></tr></thead><tbody>'+data.profiles.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(email(p.id))+'</td><td>'+esc(roleName[p.role]||p.role)+'</td><td>'+(p.approved?'Aprobado':'Pendiente / suspendido')+'</td><td><button class="ghost" data-user="'+p.id+'">Configurar</button> '+(p.id!==session.user.id?'<button class="danger" data-remove-user="'+p.id+'">Eliminar</button>':'')+'</td></tr>').join('')+'</tbody></table></div></div>';
+ $('content').innerHTML='<div class="panel"><h2>Usuarios y accesos</h2><p class="muted">El correo identifica la cuenta. Puedes editar el nombre, rol y acceso.</p><div class="scroll"><table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Acceso</th><th>Acciones</th></tr></thead><tbody>'+data.profiles.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(email(p.id))+'</td><td>'+esc(roleName[p.role]||p.role)+'</td><td>'+(p.approved?'Aprobado':'Pendiente / suspendido')+'</td><td class="actions-cell"><button class="ghost" data-user="'+p.id+'">Editar</button> '+(p.id!==session.user.id?'<button class="danger" data-remove-user="'+p.id+'">Eliminar</button>':'')+'</td></tr>').join('')+'</tbody></table></div></div>';
  $('newUser').onclick=()=>form('Nuevo usuario',field('Nombre visible','name','','text',true)+field('Correo de acceso','email','','email',true)+'<label>Contraseña inicial<input name="password" type="password" minlength="12" required autocomplete="new-password"></label><p class="muted">La cuenta se confirma al crearla. Comparte la contraseña por un medio seguro.</p>'+choice('Rol','role',Object.entries(roleName),'engineer')+choice('Acceso','approved',[['true','Aprobado'],['false','Pendiente / suspendido']],'true'),async v=>{
   v.approved=v.approved==='true';await manageUser({action:'create',...v});
  });
- document.querySelectorAll('[data-remove-user]').forEach(b=>b.onclick=()=>{
-  if(confirm('¿Eliminar definitivamente esta cuenta? Los planos conservarán el nombre y quedarán sin cuenta vinculada.'))
+ document.querySelectorAll('[data-remove-user]').forEach(b=>b.onclick=async()=>{
+  let user=data.profiles.find(p=>p.id===b.dataset.removeUser);
+  if(await confirmDeletion('Se eliminará definitivamente la cuenta de '+(user?.name||'')+'. Los planos conservarán el nombre y quedarán sin cuenta vinculada.'))
    runAction(()=>manageUser({action:'delete',id:b.dataset.removeUser}),'Usuario eliminado.');
  });
  document.querySelectorAll('[data-user]').forEach(b=>b.onclick=()=>{
