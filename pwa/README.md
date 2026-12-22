@@ -84,3 +84,5 @@ Eliminar un proyecto elimina sus equipos y planos. Eliminar un equipo conserva s
 Aplica admin_management.sql después de user_directory.sql en instalaciones nuevas. La función Edge manage-codificador-users, incluida en functions/, requiere verificación JWT y las variables de entorno estándar de Supabase. Las credenciales de servicio permanecen en el servidor.
 
 Asignaciones muestra códigos vigentes y anteriores asociados al nombre. Los totales corresponden a los vigentes y se pueden filtrar por proyecto.
+
+La migración assignment_creator.sql asigna los planos nuevos a la cuenta que los crea. Solo los administradores pueden cambiar la asignación al editar. Las importaciones de planos nuevos se asignan a la cuenta que importa. Los registros existentes se conservan.
