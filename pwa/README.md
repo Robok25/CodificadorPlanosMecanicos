@@ -71,6 +71,6 @@ Aplica team_catalog.sql después de access.sql en instalaciones nuevas. Las pers
 
 Las tablas se ordenan inicialmente por nombre de proyecto y código. Los botones de los encabezados permiten alternar entre orden ascendente, descendente y predeterminado. La preferencia se guarda por cuenta en este navegador.
 
-Equipos/Ensambles agrupa los elementos por proyecto. Vistas permanece deshabilitada temporalmente y sus datos se conservan. La migración user_directory.sql restringe el acceso a esas tablas y habilita el directorio de correos para administradores.
+Equipos/Ensambles se abre dentro de Proyectos y agrupa los elementos por proyecto. La gestión de personas está en Usuarios. La barra de navegación mantiene visibles la cuenta y el cierre de sesión. Vistas permanece deshabilitada temporalmente y sus datos se conservan. La migración user_directory.sql restringe el acceso a esas tablas y habilita el directorio de correos para administradores.
 
 El nombre visible se edita en Usuarios. El correo se consulta desde Supabase Auth en modo de solo lectura. La identidad de acceso y las asignaciones se vinculan mediante el identificador de la cuenta.
