@@ -4,17 +4,17 @@ import {createClient} from '@supabase/supabase-js';
 import './style.css';
 const url='https://grhourvigsvchdogyyke.supabase.co';
 const key='sb_publishable_LpDYulWjnJMHqpZHXETzaw_-MsBp89c';
-const db=createClient(url,key,{auth:{flowType:'pkce'}});
+const db=createClient(url,key,{auth:{flowType:'pkce',detectSessionInUrl:false}});
 const $=id=>document.getElementById(id);
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stages={A:'Diseño',B:'Producción',C:'Entrega al cliente'};
-let directory=[],session=null,profile=null,data={projects:[],assemblies:[],drawings:[],profiles:[],drawing_views:[],view_library:[],team_members:[]},page='Consulta',pc='',setPc='',assignmentPc='',assembly='',term='',editing=null,saveHandler=null;
+let authMessage='',notifications=[],unread=0,notificationError='',directory=[],session=null,profile=null,data={projects:[],assemblies:[],drawings:[],profiles:[],drawing_views:[],view_library:[],team_members:[]},page='Consulta',pc='',setPc='',assignmentPc='',assembly='',term='',editing=null,saveHandler=null;
 const admin=()=>profile?.role==='admin'&&profile?.approved;
 const err=e=>e?.message||String(e);
 async function all(table){let rows=[];for(let i=0;;i+=1000){let {data:r,error}=await db.from(table).select('*').order(table==='projects'?'code':'id').range(i,i+999);if(error)throw error;rows.push(...r);if(r.length<1000)return rows;}}
 async function checked(p){let {data,error}=await p;if(error)throw error;return data;}
 async function load(){
- const {data:s}=await db.auth.getSession();session=s.session;
+ const {data:s,error:sessionError}=await db.auth.getSession();if(sessionError)throw sessionError;session=s.session;
  if(!session){login();return;}
  profile=await checked(db.from('profiles').select('*').eq('id',session.user.id).single());
  if(!profile.approved){$('app').innerHTML='<div class="auth"><div class="auth-card"><h1>Acceso pendiente</h1><p>Un administrador debe aprobar tu cuenta.</p><button id="retry">Actualizar</button> <button class="ghost" id="exit">Salir</button></div></div>';$('retry').onclick=()=>boot();$('exit').onclick=signout;return;}
@@ -24,12 +24,44 @@ async function load(){
  if(assignmentPc&&!data.projects.some(p=>p.code===assignmentPc))assignmentPc='';
  if(!data.projects.some(p=>p.code===pc))pc=sortedProjects(data.projects)[0]?.code||'';
  render();
+ if(admin())void refreshNotifications();
 }
 async function boot(){try{await load();}catch(e){$('app').innerHTML='<div class="auth"><div class="auth-card"><h2>No se pudo cargar</h2><p>'+esc(err(e))+'</p><button id="retry">Reintentar</button><button class="ghost" id="exit">Salir</button></div></div>';$('retry').onclick=boot;$('exit').onclick=signout;}}
 async function signout(){await db.auth.signOut();location.reload();}
+// Procesar explícitamente el retorno OAuth antes de consultar la sesión.
+async function handleAuthReturn(){
+ const u=new URL(location.href),hash=new URLSearchParams(u.hash.slice(1));
+ const code=u.searchParams.get('code');
+ const failure=u.searchParams.get('error_description')||hash.get('error_description')||u.searchParams.get('error')||hash.get('error');
+ if(!code&&!failure)return;
+ for(const k of ['code','error','error_code','error_description','state'])u.searchParams.delete(k);
+ if(failure)u.hash='';
+ if(code&&!failure){
+  try{const {error}=await db.auth.exchangeCodeForSession(code);if(error)throw error;}
+  catch{authMessage='No se pudo completar el acceso. Inténtalo de nuevo desde el mismo navegador.';}
+ }else authMessage='No se pudo completar el acceso con Google. Revisa la configuración del proveedor o entra con correo.';
+ history.replaceState(null,'',u.pathname+u.search+u.hash);
+}
+async function googleAvailability(){
+ try{
+  const r=await fetch(url+'/auth/v1/settings',{headers:{apikey:key},cache:'no-store'});
+  if(!r.ok)return;
+  const settings=await r.json();
+  if(!$('google')||!$('googleStatus'))return;
+  if(settings.external?.google===false){
+   $('google').disabled=true;
+   $('googleStatus').textContent='Google aún no está habilitado. Puedes entrar con correo y contraseña.';
+  }
+ }catch{}
+}
 function login(){
- $('app').innerHTML='<div class="auth"><div class="auth-card"><div class="mark">M</div><p class="eyebrow">PI MÉXICO · INGENIERÍA</p><h1>Control de mecánica</h1><p>Accede al registro de proyectos y planos.</p><button id="google">Continuar con Google</button><div class="divider">o con correo</div><form id="authForm"><label>Correo<input name="email" type="email" required autocomplete="email"></label><label>Contraseña<input name="password" type="password" minlength="8" required autocomplete="current-password"></label><div class="buttons"><button>Entrar</button><button type="button" class="ghost" id="signup">Crear cuenta</button></div></form><p id="authError" role="status"></p></div></div>';
- $('google').onclick=async()=>{let {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('./',location.href).href}});if(error)$('authError').textContent=err(error);};
+ $('app').innerHTML='<div class="auth"><div class="auth-card"><div class="mark">M</div><p class="eyebrow">PI MÉXICO · INGENIERÍA</p><h1>Control de mecánica</h1><p>Accede al registro de proyectos y planos.</p><button id="google">Continuar con Google</button><p id="googleStatus" class="muted" role="status"></p><div class="divider">o con correo</div><form id="authForm"><label>Correo<input name="email" type="email" required autocomplete="email"></label><label>Contraseña<input name="password" type="password" minlength="8" required autocomplete="current-password"></label><div class="buttons"><button>Entrar</button><button type="button" class="ghost" id="signup">Crear cuenta</button></div></form><p id="authError" role="status"></p></div></div>';
+ $('authError').textContent=authMessage;authMessage='';void googleAvailability();
+ $('google').onclick=async()=>{
+  $('google').disabled=true;$('authError').textContent='';
+  try{let {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:new URL('./',location.href).href}});if(error)throw error;}
+  catch(e){$('authError').textContent='No se pudo iniciar Google. Revisa la configuración o entra con correo.';$('google').disabled=false;}
+ };
  let submit=async signup=>{let f=new FormData($('authForm')),v={email:f.get('email'),password:f.get('password')};if(!$('authForm').reportValidity())return;let r=signup?await db.auth.signUp({...v,options:{emailRedirectTo:new URL('./',location.href).href}}):await db.auth.signInWithPassword(v);if(r.error){$('authError').textContent=err(r.error);return;}if(!r.data.session){$('authError').textContent='Revisa tu correo para confirmar la cuenta.';return;}await boot();};
  $('authForm').onsubmit=e=>{e.preventDefault();submit(false);};$('signup').onclick=()=>submit(true);
 }
@@ -48,12 +80,61 @@ function navigation(){
  }).join('');
 }
 function render(){
- $('app').innerHTML='<div class="layout"><aside><div class="brand"><div class="mark">M</div><div><strong>Control PI</strong><small>Ingeniería mecánica</small></div></div><nav>'+navigation()+'</nav><div class="profile"><strong title="'+esc(profile.name)+'">'+esc(profile.name)+'</strong><small class="app-version">Versión 2.1.3</small><small>'+(admin()?'Administrador':profile.role==='consultant'?'Consultor':'Ingeniero mecánico')+'</small><button class="ghost" id="logout">Cerrar sesión</button></div></aside><main><header><div><p class="eyebrow">DEPARTAMENTO DE MECÁNICA · v2.1.3</p><h1>'+esc(page==='Equipos/Ensambles'?'Proyectos / Equipos/Ensambles':page)+'</h1></div><div id="headerAction"></div></header><p id="message" role="status" hidden></p><div id="content"></div></main></div>';
+ $('app').innerHTML='<div class="layout"><aside><div class="brand"><div class="mark">M</div><div><strong>Control PI</strong><small>Ingeniería mecánica</small></div></div><nav>'+navigation()+'</nav><div class="profile"><strong title="'+esc(profile.name)+'">'+esc(profile.name)+'</strong><small class="app-version">Versión 2.1.4</small><small>'+(admin()?'Administrador':profile.role==='consultant'?'Consultor':'Ingeniero mecánico')+'</small><button class="ghost" id="logout">Cerrar sesión</button></div></aside><main><header><div><p class="eyebrow">DEPARTAMENTO DE MECÁNICA · v2.1.4</p><h1>'+esc(page==='Equipos/Ensambles'?'Proyectos / Equipos/Ensambles':page)+'</h1></div><div class="header-tools"><div id="headerAction"></div>'+(admin()?'<button id="notificationBell" class="bell-button" aria-label="Notificaciones" title="Notificaciones"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 20a2 2 0 0 0 4 0"/></svg><span id="bellCount" class="bell-count" hidden></span></button>':'')+'</div></header><p id="message" role="status" hidden></p><div id="content"></div></main></div>';
  let nav=document.querySelector('aside nav'),active=nav.querySelector('.active');
  if(active&&matchMedia('(max-width:950px)').matches){let n=nav.getBoundingClientRect(),a=active.getBoundingClientRect();if(a.right>n.right)nav.scrollLeft+=a.right-n.right+8;else if(a.left<n.left)nav.scrollLeft-=n.left-a.left+8;}
+ if($('notificationBell')){$('notificationBell').onclick=openNotifications;paintBell();}
  document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;term='';if(page==='Equipos/Ensambles')setPc='';render();window.scrollTo(0,0);});$('logout').onclick=signout;
  if(page==='Consulta')dashboard();if(page==='Registro')register();if(page==='Proyectos')projects();if(page==='Asignaciones')assignments();if(page==='Equipos/Ensambles')assemblyManager();if(page==='Usuarios')users();if(page==='Intercambio'&&admin())exchange();
 }
+function paintBell(){
+ const bell=$('notificationBell'),badge=$('bellCount');
+ if(!bell||!badge)return;
+ badge.hidden=!unread;badge.textContent=unread>99?'99+':String(unread);
+ bell.setAttribute('aria-label','Notificaciones, '+unread+' sin leer');
+}
+async function refreshNotifications(){
+ if(!admin())return;
+ try{
+  const [list,count]=await Promise.all([
+   checked(db.from('admin_notifications').select('*').order('created_at',{ascending:false}).limit(100)),
+   db.from('admin_notifications').select('id',{count:'exact',head:true}).is('read_at',null)
+  ]);
+  if(count.error)throw count.error;
+  notifications=list;unread=count.count||0;notificationError='';paintBell();
+ }catch(e){notificationError='No se pudieron cargar las notificaciones.';paintBell();}
+}
+function notificationList(){
+ const box=$('notificationList');
+ if(notificationError){box.innerHTML='<p role="status">'+esc(notificationError)+'</p><button id="retryNotifications" class="ghost">Reintentar</button>';$('retryNotifications').onclick=async()=>{await refreshNotifications();notificationList();};return;}
+ box.innerHTML=notifications.length?notifications.map(n=>'<button type="button" class="notification-item '+(!n.read_at?'unread':'')+'" data-notification="'+esc(n.id)+'"><strong>'+esc(n.title)+'</strong><span>'+esc(n.body)+'</span><small>'+esc(new Date(n.created_at).toLocaleString('es-MX'))+(n.resolved_at?' · Atendida':'')+(!n.read_at?' · Sin leer':'')+'</small></button>').join(''):'<p class="muted">No hay notificaciones.</p>';
+ box.querySelectorAll('[data-notification]').forEach(b=>b.onclick=async()=>{
+  const n=notifications.find(x=>x.id===b.dataset.notification);if(!n)return;
+  try{
+   if(!n.read_at)await checked(db.from('admin_notifications').update({read_at:new Date().toISOString()}).eq('id',n.id));
+   $('notificationDialog').close();await refreshNotifications();
+   if(n.kind==='access_request'){
+    page='Usuarios';render();
+    const target=[...document.querySelectorAll('[data-user]')].find(x=>x.dataset.user===n.target_id);
+    if(target){target.scrollIntoView({block:'center'});target.focus();}
+   }else{
+    const d=data.drawings.find(x=>x.id===n.target_id);
+    page='Registro';if(d)pc=d.project_code;term=d?.code||'';render();if(d&&!d.current&&$('history')){$('history').checked=true;$('history').dispatchEvent(new Event('change'));}window.scrollTo(0,0);
+   }
+  }catch(e){$('notificationStatus').textContent=err(e);}
+ });
+}
+async function openNotifications(){
+ $('notificationStatus').textContent='';$('notificationList').innerHTML='<p>Cargando…</p>';
+ $('notificationDialog').showModal();await refreshNotifications();notificationList();
+}
+$('closeNotifications').onclick=()=>$('notificationDialog').close();
+$('markNotifications').onclick=async()=>{
+ try{await checked(db.from('admin_notifications').update({read_at:new Date().toISOString()}).is('read_at',null));await refreshNotifications();notificationList();$('notificationStatus').textContent='Notificaciones marcadas como leídas.';}
+ catch(e){$('notificationStatus').textContent=err(e);}
+};
+setInterval(()=>{if(admin()&&!document.hidden)void refreshNotifications();},30000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&admin())void refreshNotifications();});
 function message(s){if($('message')){$('message').hidden=!s;$('message').textContent=s;}}
 function projectPicker(){return '<label>Proyecto / PC<select id="pc">'+selectOpts(sortedProjects(data.projects).map(p=>[p.code,p.title+' · '+p.code+' · '+p.client]),pc)+'</select></label>';}
 function bindPC(){if($('pc'))$('pc').onchange=e=>{pc=e.target.value;assembly='';render();};}
@@ -223,7 +304,7 @@ function users(){
  teamCatalog();
 }
 installSorting(()=>({user:session?.user.id||'local',page}));
-boot();
+handleAuthReturn().then(boot).catch(()=>{authMessage='No se pudo completar el acceso. Inténtalo de nuevo.';boot();});
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(new URL('./sw.js',document.baseURI),{updateViaCache:'none'}).then(reg=>reg.update()).catch(()=>{}));
 function exchange(){
  if(!admin())return;
