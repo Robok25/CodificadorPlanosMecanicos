@@ -74,3 +74,13 @@ Las tablas se ordenan inicialmente por nombre de proyecto y código. Los botones
 Equipos/Ensambles se abre dentro de Proyectos y agrupa los elementos por proyecto. La gestión de personas está en Usuarios. La barra de navegación mantiene visibles la cuenta y el cierre de sesión. Vistas permanece deshabilitada temporalmente y sus datos se conservan. La migración user_directory.sql restringe el acceso a esas tablas y habilita el directorio de correos para administradores.
 
 El nombre visible se edita en Usuarios. El correo se consulta desde Supabase Auth en modo de solo lectura. La identidad de acceso y las asignaciones se vinculan mediante el identificador de la cuenta.
+
+## Administración
+
+Los administradores pueden crear cuentas con contraseña inicial, editar nombre, rol y acceso, y eliminar otras cuentas. Las cuentas creadas por un administrador quedan confirmadas. Comparte la contraseña inicial por un medio seguro. Al eliminar una cuenta se conservan los nombres en los planos y se desvincula la cuenta.
+
+Eliminar un proyecto elimina sus equipos y planos. Eliminar un equipo conserva sus planos sin equipo. El PC de un proyecto existente se mantiene como identificador.
+
+Aplica admin_management.sql después de user_directory.sql en instalaciones nuevas. La función Edge manage-codificador-users, incluida en functions/, requiere verificación JWT y las variables de entorno estándar de Supabase. Las credenciales de servicio permanecen en el servidor.
+
+Asignaciones muestra códigos vigentes y anteriores asociados al nombre. Los totales corresponden a los vigentes y se pueden filtrar por proyecto.
